@@ -71,7 +71,7 @@ const syncMobileViewport = () => {
     isMobileViewport.value = !!mobileMq?.matches
 }
 
-const apkUrl = 'https://github.com/AliZok/android-app---dance-baby-radio-/releases/download/android-app/dance.baby.radio.apk'
+const apkUrl = 'https://github.com/AliZok/android-app---dance-baby-radio-/releases/download/android-app/dance-baby-radio-app.apk'
 
 const goToPlaylists = () => {
     closeMenu()
