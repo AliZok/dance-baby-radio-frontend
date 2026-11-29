@@ -40,6 +40,20 @@ const storeSimple = ref({
       icon: "pop",
       text: "Electronic",
       active: true,
+      children: [
+        {
+          genre: "house",
+          icon: "pop",
+          text: "House",
+          active: true,
+        },
+        {
+          genre: "techno",
+          icon: "pop",
+          text: "Techno",
+          active: true,
+        },
+      ],
     },
   ],
   go: false,

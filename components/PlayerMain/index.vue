@@ -1,5 +1,6 @@
 <script setup>
 import storeSimple from "@/store/storeSimple"
+import { buildGenreFilters, ensureElectronicChildren } from "@/utils/genreFilters"
 // import { useGlobalStore } from  "@/store/myPinia";
 
 const { getRandomActiveMusic } = useMusicAPI()
@@ -183,7 +184,7 @@ const abortAudioElementLoad = (audioElement) => {
 
 // Keywords of the currently active genre filters (e.g. ["electronic", "relax"]), passed straight
 // to the `get_random_track` Postgres function so filtering happens in the database, not in the browser.
-const activeGenreFilters = computed(() => (genres.value || []).filter((genre) => genre.active).map((genre) => genre.genre))
+const activeGenreFilters = computed(() => buildGenreFilters(genres.value))
 
 // When set, the player queues only tracks from this playlist instead of the radio RPC.
 const activePlaybackPlaylist = ref(null)
@@ -1239,7 +1240,9 @@ const goToStart = () => {
 
 const trackHasGenre = (track, genreKeyword) => {
     if (!track?.genre || !genreKeyword) return false
-    return String(track.genre).toLowerCase().includes(String(genreKeyword).toLowerCase())
+    const genre = String(track.genre).toLowerCase()
+    const words = String(genreKeyword).toLowerCase().split(/\s+/).filter(Boolean)
+    return words.every((word) => genre.includes(word))
 }
 
 // When a genre is turned off, the idle (upcoming) buffer may still hold a matching track.
@@ -1260,19 +1263,41 @@ const refreshQueuedTrackIfMatchesGenre = async (genreKeyword) => {
     }
 }
 
-const activeGenre = async (item) => {
-    item.active = !item.active
+const activeGenre = async (item, parent = null) => {
+    const hadChildren = Array.isArray(item.children) && item.children.length
+    const wasOn = hadChildren ? item.children.some((child) => child.active) : !!item.active
+
+    if (hadChildren) {
+        // Electronic turns the whole group on unless House and Techno are already both on.
+        const next = !item.children.every((child) => child.active)
+        item.children.forEach((child) => {
+            child.active = next
+        })
+        item.active = next
+    } else {
+        item.active = !item.active
+        if (parent?.children) {
+            parent.active = parent.children.some((child) => child.active)
+        }
+    }
+
     openGenres.value = false
     openGenres.value = true
     localStorage.removeItem('myGenres')
     localStorage.setItem('myGenres', JSON.stringify(genres.value))
 
     const name = item.text || item.genre
-    if (item.active) {
-        toast.info(`You'll also hear ${name}.`, { title: 'Genre', highlight: name })
-    } else {
+    const nowOn = hadChildren ? item.children.some((child) => child.active) : !!item.active
+    const turnedOff = wasOn && !nowOn
+
+    if (turnedOff) {
         toast.info(`You won't hear ${name} in upcoming tracks.`, { title: 'Genre', highlight: name })
-        await refreshQueuedTrackIfMatchesGenre(item.genre)
+        const keyword = hadChildren
+            ? item.genre
+            : (parent?.genre ? `${parent.genre} ${item.genre}` : item.genre)
+        await refreshQueuedTrackIfMatchesGenre(keyword)
+    } else {
+        toast.info(`You'll also hear ${name}.`, { title: 'Genre', highlight: name })
     }
 }
 
@@ -1709,9 +1734,9 @@ const initializeTracks = async () => {
     }
 
     if (!!lastGenres) {
-        genres.value = JSON.parse(lastGenres)
+        genres.value = ensureElectronicChildren(JSON.parse(lastGenres))
     } else {
-        genres.value = storeSimple.value.genres
+        genres.value = ensureElectronicChildren(storeSimple.value.genres)
     }
     genresReady = true
 
@@ -1844,7 +1869,7 @@ onMounted(async () => {
         await (tracksInitPromise || (tracksInitPromise = initializeTracks()))
 
         if (!genresReady) {
-            genres.value = storeSimple.value.genres
+            genres.value = ensureElectronicChildren(storeSimple.value.genres)
         }
 
         // Bind ready listeners BEFORE setting src so a cached/fast load cannot be missed.
@@ -2329,11 +2354,19 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
                     <span class="text-genre">GENRE</span>
                     <div class="position-relative h-0">
                         <div class="genre-list" :class="{ 'close-genres': !openGenres }" @click.stop>
-                            <div v-for="(genreEl, index) in genres" :key="index" class="py-2 genre-element">
+                            <div v-for="genreEl in genres" :key="genreEl.genre" class="py-2 genre-element">
                                 <div class="d-flex fs-13" :class="{ 'opacity-05': !genreEl.active }"
                                     @click.stop="activeGenre(genreEl)">
                                     <div>
                                         {{ genreEl.text }}
+                                    </div>
+                                </div>
+                                <div v-if="genreEl.children?.length" class="genre-children">
+                                    <div v-for="child in genreEl.children" :key="child.genre" class="py-1 genre-child">
+                                        <div class="d-flex fs-13" :class="{ 'opacity-05': !child.active }"
+                                            @click.stop="activeGenre(child, genreEl)">
+                                            <div>{{ child.text }}</div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -2347,11 +2380,19 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
                     <span class="text-genre">GENRE</span>
                     <div class="position-relative h-0">
                         <div class="genre-list" :class="{ 'close-genres': !openGenres }">
-                            <div v-for="(genreEl, index) in genres" :key="index" class="py-2 genre-element">
+                            <div v-for="genreEl in genres" :key="genreEl.genre" class="py-2 genre-element">
                                 <div class="d-flex fs-13" :class="{ 'opacity-05': !genreEl.active }"
                                     @click="activeGenre(genreEl)">
                                     <div>
                                         {{ genreEl.text }}
+                                    </div>
+                                </div>
+                                <div v-if="genreEl.children?.length" class="genre-children">
+                                    <div v-for="child in genreEl.children" :key="child.genre" class="py-1 genre-child">
+                                        <div class="d-flex fs-13" :class="{ 'opacity-05': !child.active }"
+                                            @click.stop="activeGenre(child, genreEl)">
+                                            <div>{{ child.text }}</div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -2954,6 +2995,16 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
         visibility: hidden;
         pointer-events: none;
         transition: opacity 0.18s ease, visibility 0s linear 0.18s;
+    }
+
+    .genre-children {
+        margin: 2px 0 0 12px;
+        padding-left: 10px;
+        border-left: 1px solid rgba(132, 243, 255, 0.28);
+    }
+
+    .genre-child {
+        cursor: pointer;
     }
 
     &.playlist-list {
