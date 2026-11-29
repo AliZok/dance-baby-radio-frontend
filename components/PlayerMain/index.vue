@@ -1082,6 +1082,7 @@ const enterLiveMode = async () => {
     // Genre filters do not apply in live mode (station draws from a fixed genre
     // pool), so drop the open dropdown together with the hidden GENRE button.
     openGenres.value = false
+    expandedGenre.value = null
     originAudio.value = false
     isRepeat.value = false
     isPaused.value = false
@@ -1302,6 +1303,7 @@ const activeGenre = async (item, parent = null) => {
 }
 
 const openGenres = ref(false)
+const expandedGenre = ref(null)
 const openPlaylists = ref(false)
 const userPlaylists = ref([])
 const trackPlaylistIds = ref([])
@@ -1355,6 +1357,31 @@ const togglePlaylistMenu = () => {
 }
 
 const isMobileViewport = () => typeof window !== 'undefined' && window.innerWidth <= 768
+
+const toggleGenresMenu = () => {
+    openGenres.value = !openGenres.value
+    if (!openGenres.value) expandedGenre.value = null
+}
+
+const closeGenresMenu = () => {
+    openGenres.value = false
+    expandedGenre.value = null
+}
+
+const toggleGenreChildren = (genre) => {
+    if (!genre?.children?.length) return
+    expandedGenre.value = expandedGenre.value === genre.genre ? null : genre.genre
+}
+
+const hoverGenreChildren = (event, genre) => {
+    if (event.pointerType !== 'mouse' || !genre?.children?.length) return
+    expandedGenre.value = genre.genre
+}
+
+const leaveGenreChildren = (event, genre) => {
+    if (event.pointerType !== 'mouse') return
+    if (expandedGenre.value === genre?.genre) expandedGenre.value = null
+}
 
 const openPlaylistMenuDesktop = () => {
     openPlaylists.value = true
@@ -1455,7 +1482,7 @@ const onMobilePageClick = (event) => {
     )
 
     if (openGenres.value && !inGenreMenu) {
-        openGenres.value = false
+        closeGenresMenu()
     }
     if (openPlaylists.value && !inPlaylistMenu) {
         openPlaylists.value = false
@@ -2349,23 +2376,36 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
                 </div>
             </div>
 
-            <div v-show="!isLiveMode" :class="'isMobile'" @click.stop="openGenres = !openGenres" class="px-1 py-1 genre-button-box">
+            <div v-show="!isLiveMode" :class="'isMobile'" @click.stop="toggleGenresMenu" class="px-1 py-1 genre-button-box">
                 <div class="inner fs-10">
                     <span class="text-genre">GENRE</span>
                     <div class="position-relative h-0">
                         <div class="genre-list" :class="{ 'close-genres': !openGenres }" @click.stop>
                             <div v-for="genreEl in genres" :key="genreEl.genre" class="py-2 genre-element">
-                                <div class="d-flex fs-13" :class="{ 'opacity-05': !genreEl.active }"
-                                    @click.stop="activeGenre(genreEl)">
-                                    <div>
+                                <div class="d-flex fs-13 genre-row" :class="{ 'opacity-05': !genreEl.active }">
+                                    <div class="genre-label" @click.stop="activeGenre(genreEl)">
                                         {{ genreEl.text }}
                                     </div>
+                                    <button
+                                        v-if="genreEl.children?.length"
+                                        type="button"
+                                        class="genre-expand"
+                                        :class="{ 'is-expanded': expandedGenre === genreEl.genre }"
+                                        :aria-expanded="expandedGenre === genreEl.genre"
+                                        :aria-label="'Toggle ' + genreEl.text + ' sub-genres'"
+                                        @click.stop="toggleGenreChildren(genreEl)"
+                                    >
+                                        <span class="genre-expand-icon" aria-hidden="true"></span>
+                                    </button>
                                 </div>
-                                <div v-if="genreEl.children?.length" class="genre-children">
-                                    <div v-for="child in genreEl.children" :key="child.genre" class="py-1 genre-child">
-                                        <div class="d-flex fs-13" :class="{ 'opacity-05': !child.active }"
-                                            @click.stop="activeGenre(child, genreEl)">
-                                            <div>{{ child.text }}</div>
+                                <div v-if="genreEl.children?.length" class="genre-children"
+                                    :class="{ 'is-expanded': expandedGenre === genreEl.genre }">
+                                    <div class="genre-children-inner">
+                                        <div v-for="child in genreEl.children" :key="child.genre" class="py-1 genre-child">
+                                            <div class="d-flex fs-13" :class="{ 'opacity-05': !child.active }"
+                                                @click.stop="activeGenre(child, genreEl)">
+                                                <div>{{ child.text }}</div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -2374,24 +2414,39 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
                     </div>
                 </div>
             </div>
-            <div v-show="!isLiveMode" :class="'isDesktop'" @mouseover="openGenres = true" @mouseleave="openGenres = false"
+            <div v-show="!isLiveMode" :class="'isDesktop'" @mouseenter="openGenres = true" @mouseleave="closeGenresMenu"
                 class="px-1 py-1 genre-button-box">
                 <div class="inner fs-10">
                     <span class="text-genre">GENRE</span>
                     <div class="position-relative h-0">
                         <div class="genre-list" :class="{ 'close-genres': !openGenres }">
-                            <div v-for="genreEl in genres" :key="genreEl.genre" class="py-2 genre-element">
-                                <div class="d-flex fs-13" :class="{ 'opacity-05': !genreEl.active }"
-                                    @click="activeGenre(genreEl)">
-                                    <div>
+                            <div v-for="genreEl in genres" :key="genreEl.genre" class="py-2 genre-element"
+                                @pointerenter="hoverGenreChildren($event, genreEl)"
+                                @pointerleave="leaveGenreChildren($event, genreEl)">
+                                <div class="d-flex fs-13 genre-row" :class="{ 'opacity-05': !genreEl.active }">
+                                    <div class="genre-label" @click.stop="activeGenre(genreEl)">
                                         {{ genreEl.text }}
                                     </div>
+                                    <button
+                                        v-if="genreEl.children?.length"
+                                        type="button"
+                                        class="genre-expand"
+                                        :class="{ 'is-expanded': expandedGenre === genreEl.genre }"
+                                        :aria-expanded="expandedGenre === genreEl.genre"
+                                        :aria-label="'Toggle ' + genreEl.text + ' sub-genres'"
+                                        @click.stop="toggleGenreChildren(genreEl)"
+                                    >
+                                        <span class="genre-expand-icon" aria-hidden="true"></span>
+                                    </button>
                                 </div>
-                                <div v-if="genreEl.children?.length" class="genre-children">
-                                    <div v-for="child in genreEl.children" :key="child.genre" class="py-1 genre-child">
-                                        <div class="d-flex fs-13" :class="{ 'opacity-05': !child.active }"
-                                            @click.stop="activeGenre(child, genreEl)">
-                                            <div>{{ child.text }}</div>
+                                <div v-if="genreEl.children?.length" class="genre-children"
+                                    :class="{ 'is-expanded': expandedGenre === genreEl.genre }">
+                                    <div class="genre-children-inner">
+                                        <div v-for="child in genreEl.children" :key="child.genre" class="py-1 genre-child">
+                                            <div class="d-flex fs-13" :class="{ 'opacity-05': !child.active }"
+                                                @click.stop="activeGenre(child, genreEl)">
+                                                <div>{{ child.text }}</div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -2997,10 +3052,91 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
         transition: opacity 0.18s ease, visibility 0s linear 0.18s;
     }
 
+    .genre-row {
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 26px;
+    }
+
+    .genre-label {
+        flex: 1 1 auto;
+        min-width: 0;
+        cursor: pointer;
+    }
+
+    .genre-expand {
+        flex: 0 0 26px;
+        width: 26px;
+        height: 26px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: rgba(207, 238, 245, 0.7);
+        cursor: pointer;
+        transition: color 0.18s ease, background 0.18s ease;
+
+        &:hover {
+            color: #84f3ff;
+            background: rgba(132, 243, 255, 0.08);
+        }
+
+        &:focus-visible {
+            outline: 1px solid rgba(132, 243, 255, 0.65);
+            outline-offset: 2px;
+        }
+    }
+
+    .genre-expand-icon {
+        width: 7px;
+        height: 7px;
+        border-right: 1.5px solid currentColor;
+        border-bottom: 1.5px solid currentColor;
+        transform: rotate(45deg) translate(-1px, -1px);
+        transition: transform 0.22s ease;
+
+        .genre-expand.is-expanded & {
+            transform: rotate(225deg) translate(-1px, -1px);
+        }
+    }
+
     .genre-children {
-        margin: 2px 0 0 12px;
+        display: grid;
+        grid-template-rows: 0fr;
+        margin: 0 0 0 12px;
         padding-left: 10px;
-        border-left: 1px solid rgba(132, 243, 255, 0.28);
+        border-left: 1px solid transparent;
+        opacity: 0;
+        visibility: hidden;
+        transition:
+            grid-template-rows 0.22s ease,
+            opacity 0.18s ease,
+            margin 0.22s ease,
+            border-color 0.22s ease,
+            visibility 0s linear 0.22s;
+
+        &.is-expanded {
+            grid-template-rows: 1fr;
+            margin-top: 2px;
+            border-left-color: rgba(132, 243, 255, 0.28);
+            opacity: 1;
+            visibility: visible;
+            transition:
+                grid-template-rows 0.22s ease,
+                opacity 0.18s ease,
+                margin 0.22s ease,
+                border-color 0.22s ease,
+                visibility 0s linear 0s;
+        }
+    }
+
+    .genre-children-inner {
+        min-height: 0;
+        overflow: hidden;
     }
 
     .genre-child {
