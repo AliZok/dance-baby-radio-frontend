@@ -35,6 +35,12 @@ const storeSimple = ref({
           text: "Piano",
           active: false,
         },
+        {
+          genre: "ambient",
+          icon: "pop",
+          text: "Ambient",
+          active: false,
+        },
       ],
     },
     {

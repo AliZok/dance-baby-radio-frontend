@@ -1266,20 +1266,20 @@ const refreshQueuedTrackIfMatchesGenre = async (genreKeyword) => {
 
 const activeGenre = async (item, parent = null) => {
     const hadChildren = Array.isArray(item.children) && item.children.length
-    const wasOn = hadChildren ? item.children.some((child) => child.active) : !!item.active
+    const wasOn = !!item.active
 
     if (hadChildren) {
-        // A parent genre turns the whole group on unless every child is already on.
-        const next = !item.children.every((child) => child.active)
+        // Only a direct parent click turns the whole genre group on or off.
+        const next = !item.active
         item.children.forEach((child) => {
             child.active = next
         })
         item.active = next
     } else {
         item.active = !item.active
-        if (parent?.children) {
-            parent.active = parent.children.some((child) => child.active)
-        }
+        // Selecting a child activates its parent, but turning children off never
+        // deactivates the parent; only clicking the parent itself can do that.
+        if (item.active && parent) parent.active = true
     }
 
     openGenres.value = false
@@ -1288,10 +1288,16 @@ const activeGenre = async (item, parent = null) => {
     localStorage.setItem('myGenres', JSON.stringify(genres.value))
 
     const name = item.text || item.genre
-    const nowOn = hadChildren ? item.children.some((child) => child.active) : !!item.active
-    const turnedOff = wasOn && !nowOn
+    const turnedOff = wasOn && !item.active
+    const broadGenreFallback = !hadChildren
+        && turnedOff
+        && parent?.active
+        && !parent.children.some((child) => child.active)
 
-    if (turnedOff) {
+    if (broadGenreFallback) {
+        const parentName = parent.text || parent.genre
+        toast.info(`You'll hear all ${parentName} tracks.`, { title: 'Genre', highlight: parentName })
+    } else if (turnedOff) {
         toast.info(`You won't hear ${name} in upcoming tracks.`, { title: 'Genre', highlight: name })
         const keyword = hadChildren
             ? item.genre

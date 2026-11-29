@@ -5,6 +5,7 @@ export const ELECTRONIC_CHILDREN = [
 
 export const RELAX_CHILDREN = [
     { genre: 'piano', icon: 'pop', text: 'Piano' },
+    { genre: 'ambient', icon: 'pop', text: 'Ambient' },
 ]
 
 const GENRE_CHILDREN = {
@@ -13,7 +14,8 @@ const GENRE_CHILDREN = {
 }
 
 // Older saved menus stored these genres as single rows. Keep each choice by
-// turning its sub-genres on when the parent genre was on.
+// turning its sub-genres on when the parent genre was on. Newly introduced
+// sub-genres start off, while an active parent stays active independently.
 export const ensureGenreChildren = (genres) => {
     if (!Array.isArray(genres)) return genres
 
@@ -21,30 +23,45 @@ export const ensureGenreChildren = (genres) => {
         const children = GENRE_CHILDREN[genre?.genre]
         if (!children) continue
 
-        if (!Array.isArray(genre.children) || !genre.children.length) {
+        const existingChildren = Array.isArray(genre.children) ? genre.children : []
+        if (!existingChildren.length) {
             const wasActive = !!genre.active
             genre.children = children.map((child) => ({
                 ...child,
                 active: wasActive,
             }))
+        } else {
+            for (const child of children) {
+                const exists = existingChildren.some((existing) => existing?.genre === child.genre)
+                if (!exists) existingChildren.push({ ...child, active: false })
+            }
+            genre.children = existingChildren
         }
 
-        genre.active = genre.children.some((child) => child.active)
+        genre.active = !!genre.active || genre.children.some((child) => child.active)
     }
 
     return genres
 }
 
-// A sub-genre selection must ask for "relax piano", not every relax track and
-// not a bare "piano" tag. Other genres stay single keywords.
+// Active sub-genres use combined tags such as "relax piano", not a bare
+// "piano" tag. With no active sub-genre, an active parent uses its broad name.
 export const buildGenreFilters = (genres) => {
     const filters = []
 
     for (const genre of genres || []) {
-        if (Array.isArray(genre?.children) && genre.children.length) {
+        if (!genre?.active) continue
+
+        if (Array.isArray(genre.children) && genre.children.length) {
             const parent = String(genre.genre || '').trim()
-            for (const child of genre.children) {
-                if (!child?.active) continue
+            const activeChildren = genre.children.filter((child) => child?.active)
+
+            if (!activeChildren.length) {
+                if (parent) filters.push(parent)
+                continue
+            }
+
+            for (const child of activeChildren) {
                 const name = String(child.genre || '').trim()
                 if (!parent || !name) continue
                 // Catalogue tags use both orders ("electronic house" and
@@ -55,7 +72,7 @@ export const buildGenreFilters = (genres) => {
             continue
         }
 
-        if (genre?.active && genre.genre) filters.push(genre.genre)
+        if (genre.genre) filters.push(genre.genre)
     }
 
     return filters
