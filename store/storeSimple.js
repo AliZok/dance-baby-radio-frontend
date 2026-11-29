@@ -28,6 +28,14 @@ const storeSimple = ref({
       icon: "pop",
       text: "Relax",
       active: false,
+      children: [
+        {
+          genre: "piano",
+          icon: "pop",
+          text: "Piano",
+          active: false,
+        },
+      ],
     },
     {
       genre: "rock",

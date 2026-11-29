@@ -1,6 +1,6 @@
 <script setup>
 import storeSimple from "@/store/storeSimple"
-import { buildGenreFilters, ensureElectronicChildren } from "@/utils/genreFilters"
+import { buildGenreFilters, ensureGenreChildren } from "@/utils/genreFilters"
 // import { useGlobalStore } from  "@/store/myPinia";
 
 const { getRandomActiveMusic } = useMusicAPI()
@@ -1268,7 +1268,7 @@ const activeGenre = async (item, parent = null) => {
     const wasOn = hadChildren ? item.children.some((child) => child.active) : !!item.active
 
     if (hadChildren) {
-        // Electronic turns the whole group on unless House and Techno are already both on.
+        // A parent genre turns the whole group on unless every child is already on.
         const next = !item.children.every((child) => child.active)
         item.children.forEach((child) => {
             child.active = next
@@ -1734,9 +1734,9 @@ const initializeTracks = async () => {
     }
 
     if (!!lastGenres) {
-        genres.value = ensureElectronicChildren(JSON.parse(lastGenres))
+        genres.value = ensureGenreChildren(JSON.parse(lastGenres))
     } else {
-        genres.value = ensureElectronicChildren(storeSimple.value.genres)
+        genres.value = ensureGenreChildren(storeSimple.value.genres)
     }
     genresReady = true
 
@@ -1869,7 +1869,7 @@ onMounted(async () => {
         await (tracksInitPromise || (tracksInitPromise = initializeTracks()))
 
         if (!genresReady) {
-            genres.value = ensureElectronicChildren(storeSimple.value.genres)
+            genres.value = ensureGenreChildren(storeSimple.value.genres)
         }
 
         // Bind ready listeners BEFORE setting src so a cached/fast load cannot be missed.
