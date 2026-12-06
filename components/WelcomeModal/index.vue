@@ -66,15 +66,17 @@ let surpriseTimers = []
 
 function handleClick() {
   if (!props.isReady || !showMe.value || showSurprise.value) return
-  // Surprise first: show the welcome message with its animation.
-  // Emit letsGo right away so the music starts under the surprise,
-  // then fade the surprise out after 2 seconds and unmount.
+  // Do NOT emit letsGo yet: PlayerMain's playMusic() sets letsGoModal=false
+  // on the first line, which unmounts this modal instantly and kills the
+  // surprise before it is ever seen. Show the surprise first, fade it
+  // after 2 seconds, then emit letsGo (music starts) and unmount.
+  // The click is still within the browser's ~5s user-activation window.
   showSurprise.value = true
-  Emit('letsGo')
   surpriseTimers.push(setTimeout(() => {
     surpriseLeaving.value = true
   }, 2000))
   surpriseTimers.push(setTimeout(() => {
+    Emit('letsGo')
     showMe.value = false
   }, 2600))
 }
