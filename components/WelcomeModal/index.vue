@@ -5,9 +5,8 @@
       v-if="showMe"
       id="welcome-modal-container"
       class="WelcomeModal"
-      :class="{ 'not-ready': !isReady }"
+      :class="{ 'not-ready': !isReady, 'showing-surprise': showSurprise }"
       @click="handleClick"
-      :onclick="isReady ? 'const el = document.getElementById(\'welcome-modal-container\'); if (el) { el.style.display = \'none\'; } window.__welcomeClicked = true; if (window.__onWelcomeClick) { window.__onWelcomeClick(); }' : null"
     >
       <div v-if="!isReady" class="field" aria-hidden="true">
         <div class="field-grid"></div>
@@ -17,7 +16,7 @@
       </div>
 
       <div class="inner">
-        <div class="go-button-wrap">
+        <div v-if="!showSurprise" class="go-button-wrap">
           <button class="hologram" :class="{ 'is-loading-btn': !isReady }" type="button" :disabled="!isReady">
             <span v-if="isReady" data-text="Let's GO" class="text-go">Let's GO</span>
             <template v-else>
@@ -26,6 +25,21 @@
               <span data-text="LOADING..." class="text-loading">LOADING...</span>
             </template>
           </button>
+        </div>
+
+        <div
+          v-if="showSurprise"
+          class="surprise"
+          :class="{ 'surprise--leaving': surpriseLeaving }"
+          role="status"
+          aria-live="polite"
+        >
+          <div class="surprise-notes" aria-hidden="true">
+            <span>♪</span><span>♫</span><span>♪</span><span>♫</span><span>♪</span>
+          </div>
+          <p class="surprise-eyebrow">SURPRISE</p>
+          <h2 class="surprise-title">Welcome to<br />the party!</h2>
+          <p class="surprise-text">You just joined Dance Baby Radio — turn it up and let's dance.</p>
         </div>
       </div>
     </div>
@@ -44,12 +58,25 @@ const props = defineProps({
 
 const Emit = defineEmits(['letsGo'])
 const showMe = ref(true)
+const showSurprise = ref(false)
+const surpriseLeaving = ref(false)
 const { markWelcomeUiMounted } = useIntroGate()
 
+let surpriseTimers = []
+
 function handleClick() {
-  if (!props.isReady || !showMe.value) return
-  showMe.value = false
+  if (!props.isReady || !showMe.value || showSurprise.value) return
+  // Surprise first: show the welcome message with its animation.
+  // Emit letsGo right away so the music starts under the surprise,
+  // then fade the surprise out after 2 seconds and unmount.
+  showSurprise.value = true
   Emit('letsGo')
+  surpriseTimers.push(setTimeout(() => {
+    surpriseLeaving.value = true
+  }, 2000))
+  surpriseTimers.push(setTimeout(() => {
+    showMe.value = false
+  }, 2600))
 }
 
 const handleKeyPlays = (event) => {
@@ -74,6 +101,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  surpriseTimers.forEach((timer) => clearTimeout(timer))
+  surpriseTimers = []
   window.removeEventListener('keydown', handleKeyPlays)
   if (window.__onWelcomeClick) {
     window.__onWelcomeClick = null
@@ -99,6 +128,11 @@ onBeforeUnmount(() => {
     .inner {
       pointer-events: none;
     }
+  }
+
+  &.showing-surprise {
+    cursor: default;
+    pointer-events: none;
   }
 
   .field {
@@ -143,6 +177,74 @@ onBeforeUnmount(() => {
     position: relative;
     height: 100vh;
     z-index: 2;
+  }
+
+  .surprise {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2rem;
+    pointer-events: none;
+    animation: surprisePop 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+
+  .surprise--leaving {
+    opacity: 0;
+    transform: scale(0.92) translateY(-8px);
+  }
+
+  .surprise-notes {
+    display: flex;
+    gap: 0.9rem;
+    margin-bottom: 0.6rem;
+    font-size: 1.9rem;
+    color: #00ffcc;
+    text-shadow: 0 0 14px rgba(0, 255, 204, 0.8);
+
+    span {
+      display: inline-block;
+      animation: noteFloat 1.8s ease-in-out infinite;
+    }
+
+    span:nth-child(2) { animation-delay: -0.3s; color: #00ffff; }
+    span:nth-child(3) { animation-delay: -0.6s; color: #ff4fd8; }
+    span:nth-child(4) { animation-delay: -0.9s; }
+    span:nth-child(5) { animation-delay: -1.2s; color: #00ffff; }
+  }
+
+  .surprise-eyebrow {
+    margin: 0 0 0.5rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 6px;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  .surprise-title {
+    margin: 0;
+    font-size: clamp(2.4rem, 9vw, 4.2rem);
+    line-height: 1.05;
+    font-weight: 800;
+    letter-spacing: 2px;
+    background: linear-gradient(90deg, #00ffcc, #00ffff, #ff4fd8);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: surpriseGlow 1.6s ease-in-out infinite;
+  }
+
+  .surprise-text {
+    margin: 1rem 0 0;
+    max-width: 26rem;
+    font-size: 1.05rem;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.85);
   }
 
   .text-go {
@@ -306,6 +408,22 @@ onBeforeUnmount(() => {
   @keyframes glowPulse {
     0%, 100% { opacity: 0.7; }
     50% { opacity: 1; }
+  }
+
+  @keyframes surprisePop {
+    0% { opacity: 0; transform: scale(0.6) translateY(18px); }
+    60% { opacity: 1; transform: scale(1.06) translateY(0); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  @keyframes noteFloat {
+    0%, 100% { transform: translateY(0) rotate(-6deg); opacity: 0.7; }
+    50% { transform: translateY(-12px) rotate(6deg); opacity: 1; }
+  }
+
+  @keyframes surpriseGlow {
+    0%, 100% { filter: drop-shadow(0 0 12px rgba(0, 255, 204, 0.35)); }
+    50% { filter: drop-shadow(0 0 26px rgba(255, 79, 216, 0.45)); }
   }
 }
 </style>
