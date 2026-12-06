@@ -33,23 +33,57 @@
 
           <div class="my-input mb-4">
             <label class="text-left mb-2 block">Password</label>
-            <Field
-              name="password"
-              type="password"
-              autocomplete="new-password"
-              class="w-full py-3 px-3 rounded-lg"
-            />
+            <div class="password-field">
+              <Field
+                name="password"
+                :type="showPassword ? 'text' : 'password'"
+                autocomplete="new-password"
+                class="w-full py-3 px-3 rounded-lg"
+              />
+              <button
+                type="button"
+                class="password-toggle"
+                :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                :aria-pressed="showPassword"
+                @click="showPassword = !showPassword"
+              >
+                <svg v-if="showPassword" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
+                </svg>
+                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                  <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </button>
+            </div>
             <ErrorMessage name="password" class="text-[12px] text-[#ff6b8a] mt-1 block" />
           </div>
 
           <div class="my-input mb-4">
             <label class="text-left mb-2 block">Confirm password</label>
-            <Field
-              name="repeatPassword"
-              type="password"
-              autocomplete="new-password"
-              class="w-full py-3 px-3 rounded-lg"
-            />
+            <div class="password-field">
+              <Field
+                name="repeatPassword"
+                :type="showRepeatPassword ? 'text' : 'password'"
+                autocomplete="new-password"
+                class="w-full py-3 px-3 rounded-lg"
+              />
+              <button
+                type="button"
+                class="password-toggle"
+                :aria-label="showRepeatPassword ? 'Hide password' : 'Show password'"
+                :aria-pressed="showRepeatPassword"
+                @click="showRepeatPassword = !showRepeatPassword"
+              >
+                <svg v-if="showRepeatPassword" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
+                </svg>
+                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                  <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </button>
+            </div>
             <ErrorMessage name="repeatPassword" class="text-[12px] text-[#ff6b8a] mt-1 block" />
           </div>
 
@@ -87,6 +121,8 @@ definePageMeta({
 const router = useRouter()
 const { signUp, loading, authError, clearAuthError } = useSupabase()
 const { toast } = useToast()
+const showPassword = ref(false)
+const showRepeatPassword = ref(false)
 
 const schema = yup.object({
   email: yup
@@ -196,6 +232,48 @@ const handleRegister = async (values) => {
 
 .my-input :deep(input::placeholder) {
   color: rgba(255, 255, 255, 0.35);
+}
+
+.password-field {
+  position: relative;
+}
+
+.password-field :deep(input) {
+  padding-inline-end: 2.75rem;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 0.75rem;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.password-toggle:hover {
+  color: #fff;
+  background: rgba(132, 243, 255, 0.12);
+}
+
+.password-toggle:focus-visible {
+  outline: 2px solid rgba(132, 243, 255, 0.6);
+  outline-offset: 2px;
+}
+
+.password-toggle svg {
+  width: 20px;
+  height: 20px;
 }
 
 @keyframes auth-in {
