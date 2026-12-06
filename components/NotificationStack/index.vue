@@ -55,12 +55,6 @@
             <path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
           </svg>
         </button>
-
-        <div
-          v-if="item.duration > 0"
-          class="notify-card__progress"
-          :style="{ animationDuration: `${item.duration}ms` }"
-        ></div>
       </div>
     </TransitionGroup>
   </div>
@@ -191,32 +185,11 @@ const splitHighlight = (message = '', highlight = '') => {
   }
 }
 
-.notify-card__progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  transform-origin: left center;
-  background: linear-gradient(90deg, rgba(132, 243, 255, 0.95), rgba(88, 209, 239, 0.55));
-  animation-name: notify-progress;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
-}
-
-.notify-card--paused .notify-card__progress {
-  animation-play-state: paused;
-}
-
 .notify-card--success {
   border-color: rgba(100, 238, 180, 0.35);
 
   .notify-card__icon {
     color: #64eeb4;
-  }
-
-  .notify-card__progress {
-    background: linear-gradient(90deg, #64eeb4, rgba(100, 238, 180, 0.45));
   }
 }
 
@@ -226,10 +199,6 @@ const splitHighlight = (message = '', highlight = '') => {
   .notify-card__icon {
     color: #ff6b8a;
   }
-
-  .notify-card__progress {
-    background: linear-gradient(90deg, #ff6b8a, rgba(255, 107, 138, 0.45));
-  }
 }
 
 .notify-card--warning {
@@ -237,10 +206,6 @@ const splitHighlight = (message = '', highlight = '') => {
 
   .notify-card__icon {
     color: #ffd060;
-  }
-
-  .notify-card__progress {
-    background: linear-gradient(90deg, #ffd060, rgba(255, 208, 96, 0.45));
   }
 }
 
@@ -263,16 +228,6 @@ const splitHighlight = (message = '', highlight = '') => {
 
 .notify-move {
   transition: transform 0.28s ease;
-}
-
-@keyframes notify-progress {
-  from {
-    transform: scaleX(1);
-  }
-
-  to {
-    transform: scaleX(0);
-  }
 }
 
 @media (max-width: 640px) {

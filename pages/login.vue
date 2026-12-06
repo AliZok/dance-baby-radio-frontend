@@ -76,6 +76,7 @@ definePageMeta({
 
 const router = useRouter()
 const { signIn, loading, authError, clearAuthError } = useSupabase()
+const { toast } = useToast()
 
 const schema = yup.object({
   email: yup
@@ -105,6 +106,9 @@ const handleLogin = async (values) => {
   if (!storeSimple.value.isPlaying) {
     sessionStorage.setItem('skipLetsGo', '1')
   }
+  // Welcome toast, shown once per successful login only.
+  // NotificationStack in app.vue survives the route change to '/'.
+  toast.success('Welcome to Dance Baby Radio')
   await router.push('/')
 }
 </script>
