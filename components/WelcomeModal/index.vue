@@ -94,17 +94,17 @@ let enjoyTimers = []
 function handleClick() {
   if (!props.isReady || !showMe.value || showEnjoy.value) return
   // Music starts right now, under the explosion: letsGo is emitted
-  // immediately, and PlayerMain keeps this modal mounted for 2.4s
+  // immediately, and PlayerMain keeps this modal mounted for 3.1s
   // (it only sets letsGoModal=false after that delay) instead of
-  // unmounting it on the first line. The modal hides itself at 2.4s.
+  // unmounting it on the first line. The modal hides itself at 3.1s.
   showEnjoy.value = true
   Emit('letsGo')
   enjoyTimers.push(setTimeout(() => {
     enjoyLeaving.value = true
-  }, 1800))
+  }, 2500))
   enjoyTimers.push(setTimeout(() => {
     showMe.value = false
-  }, 2400))
+  }, 3100))
 }
 
 const handleKeyPlays = (event) => {
@@ -369,11 +369,11 @@ onBeforeUnmount(() => {
   &.showing-enjoy {
     cursor: default;
     pointer-events: none;
-    /* Black at half opacity when the blast starts, then gone after 1s
-       (1s / 2.4s = 42%): only the text and the explosion colours stay,
+    /* Black at 0.9 opacity when the blast starts, then gone after 1s
+       (1s / 3.1s = 32%): only the text and the explosion colours stay,
        over the player behind, and they fade away in turn. */
-    background: rgba(0, 0, 0, 0.5);
-    animation: enjoyBgFade 2.4s ease both;
+    background: rgba(0, 0, 0, 0.9);
+    animation: enjoyBgFade 3.1s ease both;
   }
 
   .enjoy {
@@ -420,7 +420,7 @@ onBeforeUnmount(() => {
     filter: blur(55px);
     mix-blend-mode: screen;
     opacity: 0;
-    animation: smokeDrift 2.4s ease-out both;
+    animation: smokeDrift 3.1s ease-out both;
   }
 
   .smoke--purple { background: radial-gradient(circle, rgba(168, 85, 247, 0.85), transparent 70%); --sx: -180px; --sy: -140px; animation-delay: 0.05s; }
@@ -525,7 +525,7 @@ onBeforeUnmount(() => {
     z-index: 6;
     margin: 0;
     font-size: clamp(3rem, 15vw, 6.8rem);
-    line-height: 0.95;
+    line-height: 1.18;
     font-weight: 900;
     letter-spacing: 3px;
     text-align: center;
@@ -535,7 +535,7 @@ onBeforeUnmount(() => {
     color: transparent;
     filter: drop-shadow(0 0 22px rgba(0, 255, 204, 0.5)) drop-shadow(0 0 34px rgba(0, 255, 255, 0.3));
     opacity: 0;
-    animation: enjoyZoom 2.4s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+    animation: enjoyZoom 3.1s cubic-bezier(0.2, 0.9, 0.25, 1) both;
   }
 
   @keyframes flashOut {
@@ -550,8 +550,8 @@ onBeforeUnmount(() => {
   }
 
   @keyframes enjoyBgFade {
-    0% { background-color: rgba(0, 0, 0, 0.5); }
-    42% { background-color: rgba(0, 0, 0, 0); }
+    0% { background-color: rgba(0, 0, 0, 0.9); }
+    32% { background-color: rgba(0, 0, 0, 0); }
     100% { background-color: rgba(0, 0, 0, 0); }
   }
 
@@ -581,7 +581,9 @@ onBeforeUnmount(() => {
     16% { opacity: 1; transform: scale(1.18) translateY(0); filter: blur(0); }
     26% { transform: scale(1); }
     72% { opacity: 1; transform: scale(1); filter: blur(0); }
-    100% { opacity: 0; transform: scale(1.14) translateY(-12px); filter: blur(8px); }
+    /* Fading out, the text zooms forward, out of the frame, while fading. */
+    85% { opacity: 0.55; transform: scale(1.25) translateY(0); filter: blur(4px); }
+    100% { opacity: 0; transform: scale(1.45) translateY(0); filter: blur(12px); }
   }
 
 }
