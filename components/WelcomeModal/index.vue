@@ -42,18 +42,15 @@
             <span class="smoke smoke--purple"></span>
             <span class="smoke smoke--green"></span>
             <span class="smoke smoke--blue"></span>
-            <span class="smoke smoke--pink"></span>
+            <span class="smoke smoke--teal"></span>
             <span class="smoke smoke--cyan"></span>
           </div>
 
           <div class="enjoy-burst" aria-hidden="true">
-            <span class="burst-ring"></span>
-            <span class="burst-ring burst-ring--2"></span>
-            <span class="burst-ring burst-ring--3"></span>
             <span class="burst-shard" style="--tx: -190px; --ty: -140px; --r: -42deg; --c: #00ffcc;"></span>
             <span class="burst-shard" style="--tx: 200px; --ty: -120px; --r: 38deg; --c: #a855f7;"></span>
             <span class="burst-shard" style="--tx: -220px; --ty: 60px; --r: 70deg; --c: #00ffff;"></span>
-            <span class="burst-shard" style="--tx: 210px; --ty: 110px; --r: -65deg; --c: #ff4fd8;"></span>
+            <span class="burst-shard" style="--tx: 210px; --ty: 110px; --r: -65deg; --c: #00ffff;"></span>
             <span class="burst-shard" style="--tx: -90px; --ty: -210px; --r: 20deg; --c: #7dd3fc;"></span>
             <span class="burst-shard" style="--tx: 110px; --ty: 200px; --r: -25deg; --c: #34d399;"></span>
             <span class="burst-shard" style="--tx: -40px; --ty: 230px; --r: 55deg; --c: #c084fc;"></span>
@@ -96,17 +93,16 @@ let enjoyTimers = []
 
 function handleClick() {
   if (!props.isReady || !showMe.value || showEnjoy.value) return
-  // Do NOT emit letsGo yet: PlayerMain's playMusic() sets letsGoModal=false
-  // on the first line, which unmounts this modal instantly and kills the
-  // explosion before it is ever seen. Show the Enjoy Music blast first
-  // (2.4s), then emit letsGo (music starts) and unmount.
-  // The click is still within the browser's ~5s user-activation window.
+  // Music starts right now, under the explosion: letsGo is emitted
+  // immediately, and PlayerMain keeps this modal mounted for 2.4s
+  // (it only sets letsGoModal=false after that delay) instead of
+  // unmounting it on the first line. The modal hides itself at 2.4s.
   showEnjoy.value = true
+  Emit('letsGo')
   enjoyTimers.push(setTimeout(() => {
     enjoyLeaving.value = true
   }, 1800))
   enjoyTimers.push(setTimeout(() => {
-    Emit('letsGo')
     showMe.value = false
   }, 2400))
 }
@@ -373,6 +369,11 @@ onBeforeUnmount(() => {
   &.showing-enjoy {
     cursor: default;
     pointer-events: none;
+    /* Black at half opacity when the blast starts, then gone after 1s
+       (1s / 2.4s = 42%): only the text and the explosion colours stay,
+       over the player behind, and they fade away in turn. */
+    background: rgba(0, 0, 0, 0.5);
+    animation: enjoyBgFade 2.4s ease both;
   }
 
   .enjoy {
@@ -425,7 +426,7 @@ onBeforeUnmount(() => {
   .smoke--purple { background: radial-gradient(circle, rgba(168, 85, 247, 0.85), transparent 70%); --sx: -180px; --sy: -140px; animation-delay: 0.05s; }
   .smoke--green { background: radial-gradient(circle, rgba(0, 255, 204, 0.8), transparent 70%); --sx: 190px; --sy: 130px; animation-delay: 0.1s; }
   .smoke--blue { background: radial-gradient(circle, rgba(0, 180, 255, 0.85), transparent 70%); --sx: 170px; --sy: -160px; }
-  .smoke--pink { background: radial-gradient(circle, rgba(255, 79, 216, 0.75), transparent 70%); --sx: -190px; --sy: 150px; animation-delay: 0.15s; }
+  .smoke--teal { background: radial-gradient(circle, rgba(45, 212, 191, 0.8), transparent 70%); --sx: -190px; --sy: 150px; animation-delay: 0.15s; }
   .smoke--cyan { background: radial-gradient(circle, rgba(0, 255, 255, 0.7), transparent 70%); width: 260px; height: 260px; margin: -130px 0 0 -130px; --sx: 0; --sy: 0; animation-delay: 0.05s; }
 
   .enjoy-burst {
@@ -433,22 +434,6 @@ onBeforeUnmount(() => {
     inset: 0;
     z-index: 4;
   }
-
-  .burst-ring {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 60px;
-    height: 60px;
-    margin: -30px 0 0 -30px;
-    border: 2px solid rgba(0, 255, 204, 0.9);
-    border-radius: 50%;
-    opacity: 0;
-    animation: ringBlast 0.85s ease-out both;
-  }
-
-  .burst-ring--2 { border-color: rgba(168, 85, 247, 0.9); animation-delay: 0.08s; }
-  .burst-ring--3 { border-color: rgba(0, 180, 255, 0.9); animation-delay: 0.16s; }
 
   .burst-shard {
     position: absolute;
@@ -487,7 +472,7 @@ onBeforeUnmount(() => {
     text-shadow: 0 0 18px rgba(0, 255, 204, 0.9);
     background: linear-gradient(160deg, rgba(20, 30, 60, 0.95), rgba(8, 12, 28, 0.95));
     border: 2px solid rgba(0, 255, 255, 0.55);
-    box-shadow: inset 0 0 24px rgba(0, 255, 255, 0.15), 0 0 30px rgba(168, 85, 247, 0.35);
+    box-shadow: inset 0 0 24px rgba(0, 255, 255, 0.15), 0 0 30px rgba(168, 85, 247, 0.2);
   }
 
   .box-half--left {
@@ -531,7 +516,7 @@ onBeforeUnmount(() => {
   }
 
   .enjoy-notes span:nth-child(2) { animation-delay: 0.08s; color: #00ffff; }
-  .enjoy-notes span:nth-child(3) { animation-delay: 0.16s; color: #ff4fd8; }
+  .enjoy-notes span:nth-child(3) { animation-delay: 0.16s; color: #00ffcc; }
   .enjoy-notes span:nth-child(4) { animation-delay: 0.24s; color: #c084fc; }
   .enjoy-notes span:nth-child(5) { animation-delay: 0.32s; color: #00ffff; }
 
@@ -544,11 +529,11 @@ onBeforeUnmount(() => {
     font-weight: 900;
     letter-spacing: 3px;
     text-align: center;
-    background: linear-gradient(90deg, #c084fc, #00ffff 45%, #00ffcc 75%, #a855f7);
+    background: linear-gradient(90deg, #00ffcc, #00ffff 55%, #00ffcc);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    filter: drop-shadow(0 0 22px rgba(168, 85, 247, 0.55)) drop-shadow(0 0 34px rgba(0, 255, 204, 0.35));
+    filter: drop-shadow(0 0 22px rgba(0, 255, 204, 0.5)) drop-shadow(0 0 34px rgba(0, 255, 255, 0.3));
     opacity: 0;
     animation: enjoyZoom 2.4s cubic-bezier(0.2, 0.9, 0.25, 1) both;
   }
@@ -564,9 +549,10 @@ onBeforeUnmount(() => {
     100% { opacity: 0; transform: scale(1.7) translate(var(--sx, 0), var(--sy, 0)); }
   }
 
-  @keyframes ringBlast {
-    0% { opacity: 0.95; transform: scale(1); }
-    100% { opacity: 0; transform: scale(9); }
+  @keyframes enjoyBgFade {
+    0% { background-color: rgba(0, 0, 0, 0.5); }
+    42% { background-color: rgba(0, 0, 0, 0); }
+    100% { background-color: rgba(0, 0, 0, 0); }
   }
 
   @keyframes shardFly {

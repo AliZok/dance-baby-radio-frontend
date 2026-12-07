@@ -723,7 +723,13 @@ const resumeAudio = async () => {
 }
 
 const playMusic = async () => {
-    letsGoModal.value = false
+    // Keep the intro modal mounted while the Enjoy Music explosion plays.
+    // The music starts right away underneath it; the modal hides itself
+    // after 2.4s, and this unmounts it at the same moment. When the modal
+    // was not open (e.g. autoplay after login, cover click), nothing waits.
+    if (letsGoModal.value) {
+        setTimeout(() => { letsGoModal.value = false }, 2400)
+    }
     releaseIntroCover()
 
     if (storeSimple.value.isPlaying) {
