@@ -1161,7 +1161,11 @@ const getEndFadeMultiplier = (audioElement) => {
     const remaining = trackLength - (audioElement.currentTime || 0)
     if (remaining >= FADE_OUT_SECONDS) return 1
     if (remaining <= 0) return 0
-    return remaining / FADE_OUT_SECONDS
+    // Raised-cosine ramp, same as the Flutter app: gentle at the start of
+    // the fade and gentle at the landing, so the last 4 seconds melt away
+    // instead of dropping off a cliff.
+    const t = remaining / FADE_OUT_SECONDS
+    return 0.5 + 0.5 * Math.cos(Math.PI * (1 - t))
 }
 
 const maybeAdvanceLiveIfFinished = () => {
@@ -1218,13 +1222,20 @@ const seekAudio = () => {
 
 const updateVolume = () => {
     const uiVolume = volume.value / 100;
+    // Fade the ACTIVE element only, whichever side it is on. The old code
+    // returned 1 whenever originAudio was true, so tracks playing on the
+    // support element never faded at all — the fade only worked every
+    // other song. The inactive element always stays at full UI volume, so
+    // it starts loud the moment it becomes active. No fade in live mode:
+    // the station is a stream and advances on its own.
+    const activeElement = getActiveAudio()
     if (myMusic.value) {
-        const fade = originAudio.value || isLiveMode.value ? 1 : getEndFadeMultiplier(myMusic.value)
-        myMusic.value.volume = uiVolume * fade
+        const isActive = myMusic.value === activeElement
+        myMusic.value.volume = uiVolume * (isActive && !isLiveMode.value ? getEndFadeMultiplier(myMusic.value) : 1)
     }
     if (myMusicSupport.value) {
-        const fade = originAudio.value || isLiveMode.value ? 1 : getEndFadeMultiplier(myMusicSupport.value)
-        myMusicSupport.value.volume = uiVolume * fade
+        const isActive = myMusicSupport.value === activeElement
+        myMusicSupport.value.volume = uiVolume * (isActive && !isLiveMode.value ? getEndFadeMultiplier(myMusicSupport.value) : 1)
     }
 };
 
