@@ -2642,8 +2642,18 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
             }
 
             .cover {
-                // max-width: 400px;
-                // width: 100%;
+                // Fluid square poster: fills the frame on mobile, caps at
+                // 300px on desktop. aspect-ratio (not a fixed height) is
+                // what keeps it a perfect square at every width — the old
+                // fixed 300x300px got squeezed out of shape on narrow
+                // phones, where the frame is narrower than 300px.
+                display: block;
+                width: 100%;
+                max-width: 300px;
+                aspect-ratio: 1 / 1;
+                height: auto;
+                object-fit: cover;
+                margin-inline: auto;
                 transition: width 0.5s ease, height 0.5s ease;
 
                 &.loading {
@@ -2652,9 +2662,21 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
                 }
 
                 &.loaded {
-                    width: 300px;
-                    height: 300px;
+                    width: 100%;
                 }
+            }
+
+            // Same fluid square for the fallback poster (no cover art):
+            // without any sizing it rendered at its natural size and could
+            // overflow the frame or deform on mobile.
+            .radio-poster {
+                display: block;
+                width: 100%;
+                max-width: 300px;
+                aspect-ratio: 1 / 1;
+                height: auto;
+                object-fit: cover;
+                margin-inline: auto;
             }
 
             .play-button-box {
@@ -3432,7 +3454,9 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
 }
 
 .max-h-100 {
-    max-height: 100px;
+    // Tall enough for a long title wrapping to several lines plus the
+    // artist line — the old 100px cap could clip a very long title.
+    max-height: 160px;
 }
 
 .transit {
