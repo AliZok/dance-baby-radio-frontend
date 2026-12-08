@@ -2540,6 +2540,16 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
         // @media only screen and (max-width: 768px) {
         //     padding-top: 40px;
         // }
+
+        // Mobile: drop the 338px desktop cap — the frame takes almost the
+        // full screen width (a small margin each side), capped at 560px
+        // so tablets don't get a giant poster. Centred as a block.
+        @media (max-width: 768px) {
+            display: block;
+            max-width: 560px;
+            margin-inline: auto;
+            padding: 12px;
+        }
     }
 
     .shine-me {
@@ -2625,6 +2635,15 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
             padding: 16px;
             box-sizing: border-box;
             text-align: center;
+
+            // Mobile, like a pro player (Spotify / Apple Music): the frame
+            // spans the screen, so the poster below can take almost the
+            // full width. The box stays vertically centred, leaving
+            // roughly 10-15% breathing room top and bottom.
+            @media (max-width: 768px) {
+                width: 100%;
+                padding: 12px;
+            }
         }
 
         .cover-music {
@@ -2636,8 +2655,18 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
             @media (max-width: 768px) {
 
                 .play-button-box {
-                    width: 165px !important;
-                    height: 165px !important;
+                    width: 180px !important;
+                    height: 180px !important;
+                }
+
+                // Mobile poster, pro-player size: the 300px desktop cap is
+                // lifted so the square fills the near-full-width frame
+                // (about 87% of a phone screen, small margins each side),
+                // capped at 480px on tablets. aspect-ratio keeps it a
+                // perfect square at every width.
+                .cover,
+                .radio-poster {
+                    max-width: 480px;
                 }
             }
 
