@@ -88,6 +88,12 @@
               Don't have an account? Sign up
             </NuxtLink>
           </div>
+
+          <div class="mt-3 text-center">
+            <NuxtLink to="/privacy" class="text-[#b8eef5] opacity-70 hover:opacity-100 text-[12px] transition-opacity">
+              Privacy Policy
+            </NuxtLink>
+          </div>
         </Form>
       </div>
     </div>
