@@ -50,6 +50,8 @@ function setCurrentUser(user) {
   currentUser.value = {
     id: user.id,
     email: user.email,
+    name: user.user_metadata?.full_name || user.user_metadata?.name || '',
+    avatar: user.user_metadata?.avatar_url || user.user_metadata?.picture || '',
   }
 
   if (import.meta.client) {
@@ -161,6 +163,33 @@ export function useSupabase() {
     }
   }
 
+  const signInWithGoogle = async () => {
+    loading.value = true
+    authError.value = ''
+
+    try {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin + '/',
+        },
+      })
+
+      if (error) {
+        authError.value = translateAuthError(error.message)
+        return { data: null, error: authError.value }
+      }
+
+      // Browser redirects to Google; session is picked up by initAuth on return.
+      return { data, error: null }
+    } catch (err) {
+      authError.value = translateAuthError(err.message)
+      return { data: null, error: authError.value }
+    } finally {
+      loading.value = false
+    }
+  }
+
   const signOut = async () => {
     await supabase.auth.signOut()
     setCurrentUser(null)
@@ -177,6 +206,7 @@ export function useSupabase() {
     initAuth,
     signUp,
     signIn,
+    signInWithGoogle,
     signOut,
   }
 }

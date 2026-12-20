@@ -71,6 +71,18 @@
             {{ loading ? 'Signing in...' : 'Sign in' }}
           </button>
 
+          <div class="auth-divider" aria-hidden="true"><span>or</span></div>
+
+          <button
+            type="button"
+            :disabled="googleLoading"
+            class="google-btn w-full h-[50px] font-bold text-[16px] rounded-xl disabled:opacity-50 disabled:cursor-not-allowed"
+            @click="handleGoogleLogin"
+          >
+            <span class="google-g" aria-hidden="true">G</span>
+            {{ googleLoading ? 'Redirecting to Google...' : 'Sign in with Google' }}
+          </button>
+
           <div class="mt-5 text-center">
             <NuxtLink to="/register" class="text-[#84f3ff] hover:opacity-70 text-[14px] transition-opacity">
               Don't have an account? Sign up
@@ -92,9 +104,10 @@ definePageMeta({
 })
 
 const router = useRouter()
-const { signIn, loading, authError, clearAuthError } = useSupabase()
+const { signIn, signInWithGoogle, loading, authError, clearAuthError } = useSupabase()
 const { toast } = useToast()
 const showPassword = ref(false)
+const googleLoading = ref(false)
 
 const schema = yup.object({
   email: yup
@@ -106,6 +119,20 @@ const schema = yup.object({
     .required('Please enter your password.')
     .min(6, 'Password must be at least 6 characters.'),
 })
+
+const handleGoogleLogin = async () => {
+  clearAuthError()
+  googleLoading.value = true
+  // Same post-login behaviour as email sign-in: skip Let's GO, welcome toast.
+  if (!storeSimple.value.isPlaying) {
+    sessionStorage.setItem('skipLetsGo', '1')
+  }
+  const { error } = await signInWithGoogle()
+  if (error) {
+    googleLoading.value = false
+  }
+  // On success the browser leaves for Google and returns to '/'.
+}
 
 const handleLogin = async (values) => {
   clearAuthError()
@@ -237,6 +264,44 @@ const handleLogin = async (values) => {
 .password-toggle svg {
   width: 20px;
   height: 20px;
+}
+
+".auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 16px;
+  color: rgba(184, 238, 245, 0.6);
+  font-size: 12px;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(132, 243, 255, 0.18);
+}
+
+.google-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1f2937;
+  border: 1px solid rgba(132, 243, 255, 0.25);
+  transition: background 0.25s ease, transform 0.2s ease;
+}
+
+.google-btn:hover:not(:disabled) {
+  background: #fff;
+  transform: translateY(-1px);
+}
+
+.google-g {
+  font-weight: 800;
+  color: #ea4335;
 }
 
 @keyframes auth-in {
