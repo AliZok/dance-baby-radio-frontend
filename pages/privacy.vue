@@ -1,6 +1,6 @@
 <template>
   <div class="privacy-page relative min-h-[100vh] w-full">
-    <div class="back-img" :style="`background-image: url(${'images/background-dance-1.jpg'})`"></div>
+    <div class="back-img" :style="`background-image: url(${'/images/background-dance-1.jpg'})`"></div>
     <div class="privacy-overlay"></div>
 
     <div class="relative z-10 flex justify-center px-4 pt-24 pb-16">

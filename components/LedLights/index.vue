@@ -282,6 +282,31 @@ const drawFrame = (ts) => {
         const pulse = live ? (Math.sin(breath) * 0.5 + 0.5) * 0.16 : 0
         bass = glow * 0.92 + pulse * 0.08
         energy = pulse
+        if (live) {
+            // Beat-simulated dance: no spectrum is available for many tracks
+            // (no-CORS hosts, proxy size cap, mirror copy ended), but the
+            // lights must still dance while music plays — a near-invisible
+            // ambient breath reads as "visualizer broken". ~126 BPM kick
+            // envelope + per-bar pseudo-random bounce, synced to playback.
+            const beatHz = 126 / 60
+            const phase = (nowSec * beatHz) % 1
+            const kick = Math.exp(-phase * 6)
+            const offPhase = ((nowSec * beatHz + 0.5) % 1)
+            const hat = Math.exp(-offPhase * 14) * 0.5
+            if (phase < dt * beatHz) flash = Math.max(flash, 0.7)
+            for (let i = 0; i < barCount; i++) {
+                const t = i / Math.max(1, barCount - 1)
+                const wobble = 0.5 + 0.5 * Math.sin(nowSec * (2.1 + t * 3.7) + i * 1.7)
+                const wobble2 = 0.5 + 0.5 * Math.sin(nowSec * (5.3 - t * 2.2) + i * 0.6)
+                levels[i] = Math.min(1,
+                    kick * (1 - t * 0.75) * 0.95 +
+                    hat * t * 0.55 +
+                    wobble * wobble2 * 0.38 +
+                    0.08)
+            }
+            bass = Math.min(1, kick * 0.9 + 0.15)
+            energy = Math.min(1, 0.45 + kick * 0.4)
+        }
     }
 
     while (peaks.length < barCount) peaks.push(0)
