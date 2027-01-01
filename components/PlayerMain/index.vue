@@ -2078,16 +2078,78 @@ onMounted(async () => {
 
         // Keep WelcomeModal on LOADING until the player audio is buffered enough
         // that Let's GO can start playback in the same click, with no extra wait.
-        if (isBufferedEnoughToPlayInstantly(myMusic.value)) {
-            markOriginAudioReady()
-        } else if (currentOriginTrack.value?.audio && myMusic.value) {
-            try {
-                await waitUntilIntroAudioPlayable(myMusic.value)
+        // BUT the first track gets the same 10s load limit as every later track:
+        // if it errors or is still not playable after 10s, move on to the next
+        // track instead of leaving the global LOADING up forever (the old code
+        // waited 25s once and, on failure, never marked ready — only a manual
+        // refresh could recover). After MAX_CONSECUTIVE_AUTO_SKIPS failed
+        // attempts, stop waiting and enable Let's GO anyway: pressing it runs
+        // the normal play path with its own 10s skip recovery, so the player
+        // is usable and the loading overlay is never stuck.
+        // A dedicated /track/[id], custom-link or live track is never swapped
+        // out here; on failure we just enable Let's GO for that same track.
+        const canSwapIntroTrack = !getDedicatedTrackId() && !getCustomTrackFromRoute() && !wantLive.value && !isLiveMode.value
+        let introLoadAttempts = 0
+        while (letsGoModal.value && !isAudioReady.value) {
+            const introTrack = currentOriginTrack.value
+            if (!introTrack?.audio || !myMusic.value) {
+                // No track could be selected at all — don't trap the user on
+                // LOADING; Let's GO will retry selection and report if empty.
+                isLoading.value = false
+                isAudioReady.value = true
+                break
+            }
+            if (isBufferedEnoughToPlayInstantly(myMusic.value)) {
                 markOriginAudioReady()
+                break
+            }
+            try {
+                await waitUntilIntroAudioPlayable(myMusic.value, LOADING_SKIP_TIMEOUT_MS)
+                markOriginAudioReady()
+                break
             } catch (error) {
-                console.warn('Intro audio buffer wait failed:', error)
+                if (isAudioReady.value || !letsGoModal.value) break
                 if (isBufferedEnoughToPlayInstantly(myMusic.value) || (myMusic.value.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA && getBufferedAhead(myMusic.value) >= 2)) {
                     markOriginAudioReady()
+                    break
+                }
+                introLoadAttempts += 1
+                console.warn(`Intro track failed to load within ${LOADING_SKIP_TIMEOUT_MS / 1000}s (attempt ${introLoadAttempts}):`, error)
+                if (!canSwapIntroTrack || introLoadAttempts > MAX_CONSECUTIVE_AUTO_SKIPS) {
+                    isLoading.value = false
+                    isAudioReady.value = true
+                    if (canSwapIntroTrack) {
+                        toast.error('Tracks are taking too long to load. Check your connection and press play again.', { title: 'Player' })
+                    }
+                    break
+                }
+                // Advance to the next track: prefer the already-queued support
+                // track, otherwise fetch a fresh random one (time-boxed so a
+                // hung request cannot stall the intro either).
+                const queuedTrack = currentSupportTrack.value?.audio && currentSupportTrack.value.id !== introTrack.id
+                    ? currentSupportTrack.value
+                    : null
+                if (queuedTrack) {
+                    currentOriginTrack.value = queuedTrack
+                    storeSimple.value.currentOriginTrack = queuedTrack
+                    currentSupportTrack.value = null
+                    storeSimple.value.currentSupportTrack = null
+                    duration.value = 0
+                    setAudioSource(myMusic.value, queuedTrack)
+                    // Queue a replacement support track in the background.
+                    getRandomNumberSupport().catch(() => {})
+                } else {
+                    const fetchedTrack = await Promise.race([
+                        getRandomNumber().catch(() => null),
+                        new Promise((resolve) => setTimeout(() => resolve(null), LOADING_SKIP_TIMEOUT_MS)),
+                    ])
+                    if (!fetchedTrack?.audio || fetchedTrack.id === introTrack.id) {
+                        isLoading.value = false
+                        isAudioReady.value = true
+                        break
+                    }
+                    duration.value = 0
+                    setAudioSource(myMusic.value, fetchedTrack)
                 }
             }
         }
@@ -2595,7 +2657,7 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
                 </div>
             </div>
         </div>
-        <WelcomeModal :is-ready="!!currentOriginTrack && isAudioReady" @letsGo="playMusic()" v-if="letsGoModal" />
+        <WelcomeModal :is-ready="isAudioReady" @letsGo="playMusic()" v-if="letsGoModal" />
     </div>
     <!-- Inline create playlist modal from the player hover menu -->
     <Teleport to="body">
