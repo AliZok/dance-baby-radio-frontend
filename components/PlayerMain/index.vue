@@ -1404,8 +1404,21 @@ const refreshTrackPlaylistIds = async () => {
     trackPlaylistIds.value = data || []
 }
 
+let playlistMenuRefreshPromise = null
+const refreshPlaylistMenu = () => {
+    if (!isLoggedIn.value) return Promise.resolve()
+    if (!playlistMenuRefreshPromise) {
+        playlistMenuRefreshPromise = (async () => {
+            await loadUserPlaylists()
+            await refreshTrackPlaylistIds()
+        })().finally(() => { playlistMenuRefreshPromise = null })
+    }
+    return playlistMenuRefreshPromise
+}
+
 const togglePlaylistMenu = () => {
     openPlaylists.value = !openPlaylists.value
+    if (openPlaylists.value) refreshPlaylistMenu()
 }
 
 const isMobileViewport = () => typeof window !== 'undefined' && window.innerWidth <= 768
@@ -1436,6 +1449,7 @@ const leaveGenreChildren = (event, genre) => {
 }
 
 const openPlaylistMenuDesktop = () => {
+    if (!openPlaylists.value) refreshPlaylistMenu()
     openPlaylists.value = true
     notShowing.value = false
 }
@@ -1722,6 +1736,10 @@ watch(isLoggedIn, async (loggedIn) => {
         activePlaybackPlaylist.value = null
         activePlaylistTracks.value = []
     }
+})
+
+watch(() => route.path, (path, prevPath) => {
+    if (prevPath === '/playlists' && path !== '/playlists') refreshPlaylistMenu()
 })
 
 watch(
@@ -2389,7 +2407,7 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
                                         </button>
                                     </div>
                                 </template>
-                                <button v-if="isLoggedIn" type="button" class="playlist-create-btn" @click.stop="openCreatePlaylistModal" title="Create playlist">
+                                <button v-if="isLoggedIn && playlistMenuItems.length" type="button" class="playlist-create-btn" @click.stop="openCreatePlaylistModal" title="Create playlist">
                                   +
                                 </button>
                             </div>
@@ -2457,7 +2475,7 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
                                         </button>
                                     </div>
                                 </template>
-                                <button v-if="isLoggedIn" type="button" class="playlist-create-btn" @click.stop="openCreatePlaylistModal" title="Create playlist">
+                                <button v-if="isLoggedIn && playlistMenuItems.length" type="button" class="playlist-create-btn" @click.stop="openCreatePlaylistModal" title="Create playlist">
                                   +
                                 </button>
                             </div>
