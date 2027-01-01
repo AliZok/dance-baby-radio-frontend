@@ -116,6 +116,22 @@ export const useMusicAPI = () => {
         return { data: selected, error: null }
     }
 
+    // One track by its musics.id — powers the dedicated /track/[id] link.
+    const getMusicById = async (id) => {
+        const { data, error } = await supabase
+            .from('musics')
+            .select('*')
+            .eq('id', id)
+            .maybeSingle()
+
+        if (error) {
+            console.error('getMusicById Error:', error)
+            return { data: null, error }
+        }
+
+        return { data: normalizeTrack(data), error: null }
+    }
+
     const updateMusicById = async (id, updates) => {
         const { data, error } = await supabase
             .from('musics')
@@ -190,6 +206,7 @@ export const useMusicAPI = () => {
         addMultipleMusics,
         updateMusicById,
         getRandomTrack,
-        getRandomActiveMusic
+        getRandomActiveMusic,
+        getMusicById
     }
 }
