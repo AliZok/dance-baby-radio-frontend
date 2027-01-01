@@ -183,12 +183,12 @@ const startBlobLoad = (url) => {
 
     // Range-capped: Netlify functions reject responses over ~6MB, and most
     // tracks are larger — a full-file proxy fetch always 502s and the lights
-    // never get a spectrum. The first ~5MB is enough real spectrum for the
+    // never get a spectrum. The first ~4MB is enough real spectrum for the
     // opening minutes; after the mirror copy ends, LedLights' beat-simulated
     // fallback keeps the lights dancing.
     fetch(`/api/audio-proxy?url=${encodeURIComponent(url)}`, {
         signal: controller.signal,
-        headers: { Range: 'bytes=0-5242879' },
+        headers: { Range: 'bytes=0-4194303' },
     })
         .then((res) => {
             if (!res.ok && res.status !== 206) throw new Error(`audio proxy responded ${res.status}`)
