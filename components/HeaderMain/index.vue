@@ -3,7 +3,7 @@ import storeSimple from "@/store/storeSimple"
 
 const route = useRoute()
 const router = useRouter()
-const { isLoggedIn, currentUser, initAuth, signOut } = useSupabase()
+const { isLoggedIn, currentUser, initAuth, signOut, signInWithGoogle } = useSupabase()
 const { introCoverActive } = useIntroGate()
 const { wantLive, requestLive, requestRandom, modeBusy } = usePlaybackMode()
 
@@ -83,6 +83,11 @@ const goToLogin = () => {
     router.push('/login')
 }
 
+const handleGoogleLogin = async () => {
+    closeMenu()
+    await signInWithGoogle()
+}
+
 const handleLogout = async () => {
     closeMenu()
     await signOut()
@@ -143,7 +148,10 @@ onBeforeUnmount(() => {
             </button>
 
             <div v-if="menuOpen" class="user-menu-dropdown">
-                <div v-if="isLoggedIn" class="user-menu-email">{{ currentUser?.email }}</div>
+                <div v-if="isLoggedIn" class="user-menu-email">
+                    <img v-if="currentUser?.avatar" :src="currentUser.avatar" alt="" class="user-menu-avatar" referrerpolicy="no-referrer">
+                    <span>{{ currentUser?.email }}</span>
+                </div>
                 <button v-if="isLoggedIn" type="button" class="user-menu-item" @click="goToPlaylists">
                     Playlists
                 </button>
@@ -158,6 +166,9 @@ onBeforeUnmount(() => {
                 </a>
                 <button v-if="showLoginItem" type="button" class="user-menu-item" @click="goToLogin">
                     Login
+                </button>
+                <button v-if="showLoginItem" type="button" class="user-menu-item" @click="handleGoogleLogin">
+                    Sign in with Google
                 </button>
                 <button v-if="isLoggedIn" type="button" class="user-menu-item danger" @click="handleLogout">
                     Log out
@@ -376,7 +387,17 @@ onBeforeUnmount(() => {
     line-height: 1;
 }
 
+.user-menu-avatar {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
 .user-menu-email {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     padding: 8px 12px 10px;
     margin-bottom: 2px;
     border-bottom: 1px solid rgba(132, 243, 255, 0.12);
