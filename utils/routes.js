@@ -3,7 +3,7 @@
  * Intentionally excludes `/playlists` (and similar) which also start with `/play`.
  */
 export function isPlayerRoutePath(path = '') {
-  return path === '/' || path === '/play' || path.startsWith('/play/')
+  return path === '/' || path === '/play' || path.startsWith('/play/') || path.startsWith('/track/')
 }
 
 /**

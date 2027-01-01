@@ -3,7 +3,7 @@ import storeSimple from "@/store/storeSimple"
 import { buildGenreFilters, ensureGenreChildren } from "@/utils/genreFilters"
 // import { useGlobalStore } from  "@/store/myPinia";
 
-const { getRandomActiveMusic } = useMusicAPI()
+const { getRandomActiveMusic, getMusicById } = useMusicAPI()
 const {
     fetchLiveStation,
     ensureLiveStation,
@@ -120,6 +120,13 @@ const getCustomTrackFromRoute = () => {
         };
     }
     return null;
+}
+
+// Dedicated track link: /track/[id] — id is the musics row id.
+const getDedicatedTrackId = () => {
+    const raw = route.params.id
+    const id = Number(Array.isArray(raw) ? raw[0] : raw)
+    return Number.isInteger(id) && id > 0 ? id : null
 }
 
 createFinishTime("00:10:10")
@@ -1814,8 +1821,25 @@ const initializeTracks = async () => {
 
     // Origin/support tracks are picked directly in the database via the get_random_track
     // RPC function, so no music list needs to be downloaded here anymore.
-    const customTrack = getCustomTrackFromRoute()
-    if (customTrack) {
+    const dedicatedTrackId = getDedicatedTrackId()
+    if (dedicatedTrackId) {
+        const { data: dedicatedTrack } = await getMusicById(dedicatedTrackId)
+        if (dedicatedTrack?.audio) {
+            currentOriginTrack.value = dedicatedTrack
+            storeSimple.value.currentOriginTrack = dedicatedTrack
+            // Opening a dedicated track link turns repeat on for that track.
+            isRepeat.value = true
+            await getRandomNumberSupport()
+        } else {
+            toast.error('This track link is not available.', { title: 'Track' })
+            router.replace('/')
+            const [origin, support] = await Promise.all([getRandomNumber(), getRandomNumberSupport()])
+            if (origin && support && origin.id === support.id) {
+                await getRandomNumberSupport()
+            }
+        }
+    } else if (getCustomTrackFromRoute()) {
+        const customTrack = getCustomTrackFromRoute()
         currentOriginTrack.value = customTrack
         storeSimple.value.currentOriginTrack = customTrack
 
@@ -1847,6 +1871,69 @@ let tracksInitPromise = null
 if (import.meta.client) {
     tracksInitPromise = initializeTracks()
 }
+
+// SPA navigation into /track/[id] (e.g. clicking the playing title): the
+// player stays mounted, so load that track here and switch repeat on.
+// Leaving the dedicated link back to the normal player drops forced repeat.
+watch(
+    () => route.params.id,
+    async (rawId, prevRawId) => {
+        if (!import.meta.client || rawId === prevRawId) return
+        const dedicatedTrackId = getDedicatedTrackId()
+        if (!dedicatedTrackId) {
+            if (prevRawId) isRepeat.value = false
+            return
+        }
+        await (tracksInitPromise || Promise.resolve())
+        if (getDedicatedTrackId() !== dedicatedTrackId) return
+
+        const currentTrack = originAudio.value ? currentSupportTrack.value : currentOriginTrack.value
+        if (currentTrack?.id === dedicatedTrackId && !isLiveMode.value) {
+            // Already playing this track — keep it seamless, just repeat it.
+            isRepeat.value = true
+            return
+        }
+
+        const { data: dedicatedTrack } = await getMusicById(dedicatedTrackId)
+        if (getDedicatedTrackId() !== dedicatedTrackId) return
+        if (!dedicatedTrack?.audio) {
+            toast.error('This track link is not available.', { title: 'Track' })
+            router.replace('/')
+            return
+        }
+
+        const wasPlaying = storeSimple.value.isPlaying
+        if (isLiveMode.value) {
+            isLiveMode.value = false
+            actualMode.value = 'random'
+            desiredMode.value = 'random'
+            stopLiveSync()
+        }
+        activePlaybackPlaylist.value = null
+        activePlaylistTracks.value = []
+        bumpPlayAttempt()
+        try {
+            myMusic.value?.pause()
+            myMusicSupport.value?.pause()
+        } catch {
+            // ignore
+        }
+        originAudio.value = false
+        isPaused.value = false
+        currentTime.value = 0
+        currentOriginTrack.value = dedicatedTrack
+        storeSimple.value.currentOriginTrack = dedicatedTrack
+        setAudioSource(myMusic.value, dedicatedTrack)
+        coverMusic.value = dedicatedTrack.cover || ''
+        duration.value = 0
+        isRepeat.value = true
+        if (wasPlaying && !letsGoModal.value) {
+            isLoading.value = true
+            armLoadingSkipTimer()
+            await playAudio()
+        }
+    },
+)
 
 const initMediaSession = () => {
     if (typeof window === 'undefined' || !('mediaSession' in navigator)) return;
@@ -2378,7 +2465,14 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
                     <div class="d-flex justify-space-between max-h-100 overflow-hidden text-10 fs-9 transit"
                         :class="{ 'max-h-0': notShowing }">
                         <div class="pt-2 pl-1 text-left fs-12 titles">
-                            <div class="titles-text">{{ originAudio ? currentSupportTrack?.title : currentOriginTrack?.title }}</div>
+                            <NuxtLink
+                                v-if="currentPlayingTrack?.id"
+                                :to="`/track/${currentPlayingTrack.id}`"
+                                class="titles-text track-title-link"
+                                title="Open this track's link (repeat on)"
+                                @click.stop
+                            >{{ currentPlayingTrack?.title }}</NuxtLink>
+                            <div v-else class="titles-text">{{ originAudio ? currentSupportTrack?.title : currentOriginTrack?.title }}</div>
                             <div>{{ originAudio ? currentSupportTrack?.artist : currentOriginTrack?.artist }}</div>
                         </div>
                         <span class="time-display">{{ formatTime(currentTime) }} / {{ formatTime(duration) }}</span>
@@ -3114,6 +3208,17 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
     .titles-text {
         overflow-wrap: anywhere;
         word-break: break-word;
+    }
+
+    .track-title-link {
+        display: block;
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+
+        &:hover {
+            text-decoration: underline;
+        }
     }
 }
 

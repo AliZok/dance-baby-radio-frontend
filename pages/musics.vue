@@ -7,7 +7,7 @@
       <p>{{ musics.length }} tracks loaded.</p>
       <ul class="music-list">
         <li v-for="music in musics" :key="music.id" class="music-item">
-          <strong>{{ music.title }}</strong>
+          <NuxtLink :to="`/track/${music.id}`"><strong>{{ music.title }}</strong></NuxtLink>
           <span v-if="music.artist"> — {{ music.artist }}</span>
           <div class="music-meta">
             <span v-if="music.genre">Genre: {{ music.genre }}</span>
