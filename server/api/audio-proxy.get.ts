@@ -77,9 +77,14 @@ export default defineEventHandler(async (event) => {
 
     let upstream
     try {
+        const range = getHeader(event, 'range')
         upstream = await fetch(target.href, {
             redirect: 'follow',
             signal: controller.signal,
+            // Forward Range so the visualizer can pull a capped first chunk:
+            // Netlify functions reject responses over ~6MB, so proxying a
+            // whole track 502s for almost every file in the catalog.
+            headers: range ? { Range: range } : undefined,
         })
     } catch {
         throw createError({ statusCode: 502, statusMessage: 'Track host unreachable' })
@@ -97,6 +102,9 @@ export default defineEventHandler(async (event) => {
     headers.set('content-type', contentType || 'audio/mpeg')
     const contentLength = upstream.headers.get('content-length')
     if (contentLength) headers.set('content-length', contentLength)
+    const contentRange = upstream.headers.get('content-range')
+    if (contentRange) headers.set('content-range', contentRange)
+    headers.set('accept-ranges', 'bytes')
     headers.set('access-control-allow-origin', '*')
     // Browser cache for replays of the same track, edge cache for repeats
     // across listeners where the platform supports it.
@@ -105,6 +113,6 @@ export default defineEventHandler(async (event) => {
 
     return sendWebResponse(
         event,
-        new Response(upstream.body, { status: 200, headers }),
+        new Response(upstream.body, { status: upstream.status === 206 ? 206 : 200, headers }),
     )
 })

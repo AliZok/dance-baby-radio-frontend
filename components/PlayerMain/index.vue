@@ -2320,7 +2320,7 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
                 </video>
             </div>
             <div class="back-img"
-                :style="`background-image: url(${!!coverMusic ? coverMusic : 'images/background-dance-1.jpg'})`">
+                :style="`background-image: url(${!!coverMusic ? coverMusic : '/images/background-dance-1.jpg'})`">
             </div>
             <Stars class="bg-stars" />
             <LedLights

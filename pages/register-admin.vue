@@ -1,6 +1,6 @@
 <template>
   <div class="register-admin relative min-h-[100vh] w-full">
-    <div class="back-img" :style="`background-image: url(${'images/background-dance-1.jpg'})`"></div>
+    <div class="back-img" :style="`background-image: url(${'/images/background-dance-1.jpg'})`"></div>
     <div class="z-10 absolute h-full w-full">
       <div class="relative h-full w-full">
         <div class="absolute top-[50%] left-[50%] translate-x-[-50%] translate-y-[-50%]">

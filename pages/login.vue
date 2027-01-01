@@ -1,6 +1,6 @@
 <template>
   <div class="auth-page relative min-h-[100vh] w-full">
-    <div class="back-img" :style="`background-image: url(${'images/background-dance-1.jpg'})`"></div>
+    <div class="back-img" :style="`background-image: url(${'/images/background-dance-1.jpg'})`"></div>
     <div class="auth-overlay"></div>
 
     <div class="z-10 absolute inset-0 flex items-center justify-center px-4">
