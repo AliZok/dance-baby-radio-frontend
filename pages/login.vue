@@ -272,7 +272,7 @@ const handleLogin = async (values) => {
   height: 20px;
 }
 
-".auth-divider {
+.auth-divider {
   display: flex;
   align-items: center;
   gap: 12px;
