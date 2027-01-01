@@ -247,14 +247,16 @@ async function getRandomNumberSupport() {
 }
 
 
-const PLAYBACK_TIMEOUT_MS = 11000
-const LOADING_SKIP_TIMEOUT_MS = 11000
+const PLAYBACK_TIMEOUT_MS = 10000
+const LOADING_SKIP_TIMEOUT_MS = 10000
 const LOADING_SKIP_DEBOUNCE_MS = 400
+const MAX_CONSECUTIVE_AUTO_SKIPS = 5
 const PLAYBACK_CANCELLED_ERROR = 'Playback attempt cancelled'
 
 let playAttemptId = 0
 let loadingSkipTimer = null
 let lastLoadingSkipAt = 0
+let consecutiveAutoSkips = 0
 
 let playerInitResolve = null
 const playerInitPromise = new Promise((resolve) => {
@@ -306,6 +308,24 @@ function forcePlayNextAfterLoadFailure() {
             return
         }
         playLiveStation()
+        return
+    }
+    consecutiveAutoSkips += 1
+    if (consecutiveAutoSkips > MAX_CONSECUTIVE_AUTO_SKIPS) {
+        // Several tracks in a row failed to load (likely connection trouble):
+        // stop instead of skipping forever. Pressing play/next starts fresh.
+        consecutiveAutoSkips = 0
+        clearLoadingSkipTimer()
+        isLoading.value = false
+        isNextLoading.value = false
+        storeSimple.value.isPlaying = false
+        try {
+            myMusic.value?.pause()
+            myMusicSupport.value?.pause()
+        } catch {
+            // ignore
+        }
+        toast.error('Tracks are taking too long to load. Check your connection and press play again.', { title: 'Player' })
         return
     }
     console.warn(`Loading took more than ${LOADING_SKIP_TIMEOUT_MS / 1000}s — playing next track`)
@@ -518,6 +538,7 @@ const attemptPlayAudio = async (audioElement) => {
 }
 
 const onPlaybackSuccess = (useSupportTrack) => {
+    consecutiveAutoSkips = 0
     isLoading.value = false
     storeSimple.value.isPlaying = true
     visualizerGeneration.value += 1
@@ -867,6 +888,7 @@ const playNextMusic = async ({ force = false } = {}) => {
     // While a Next is still settling, block further presses. `force` lets the
     // stuck-loading recovery keep advancing even if a previous Next is pending.
     if (isNextLoading.value && !force) return
+    if (!force) consecutiveAutoSkips = 0
     isNextLoading.value = true
     bumpPlayAttempt()
     isEmpty.value = true
