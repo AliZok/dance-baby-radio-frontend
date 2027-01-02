@@ -3,7 +3,7 @@ import storeSimple from "@/store/storeSimple"
 import { buildGenreFilters, ensureGenreChildren } from "@/utils/genreFilters"
 // import { useGlobalStore } from  "@/store/myPinia";
 
-const { getRandomActiveMusic, getMusicById } = useMusicAPI()
+const { getRandomActiveMusic, getMusicById, isHostVoiceTrack, getRandomHostVoice } = useMusicAPI()
 const {
     fetchLiveStation,
     ensureLiveStation,
@@ -197,6 +197,28 @@ const activeGenreFilters = computed(() => buildGenreFilters(genres.value))
 const activePlaybackPlaylist = ref(null)
 const activePlaylistTracks = ref([])
 const playlistPlayBusy = ref(false)
+
+// Host voices: Ali's own voice drops in randomly among the music, roughly
+// every 10 tracks. The interval is DYNAMIC — a fresh target is rolled
+// between 7 and 13 music tracks after each voice (and at startup, so a
+// voice never opens the session). Radio/random mode only: never in
+// playlist, live, dedicated-track or custom-link playback.
+const HOST_VOICE_MIN_TRACKS = 7
+const HOST_VOICE_MAX_TRACKS = 13
+const rollHostVoiceTarget = () =>
+    HOST_VOICE_MIN_TRACKS + Math.floor(Math.random() * (HOST_VOICE_MAX_TRACKS - HOST_VOICE_MIN_TRACKS + 1))
+let musicTracksSinceHostVoice = 0
+let hostVoiceTarget = rollHostVoiceTarget()
+let lastHostVoiceId = null
+
+const isHostVoiceEligible = () =>
+    !isLiveMode.value &&
+    !activePlaybackPlaylist.value &&
+    !getDedicatedTrackId() &&
+    !getCustomTrackFromRoute()
+
+const currentTrackIsHostVoice = () =>
+    isHostVoiceTrack(originAudio.value ? currentSupportTrack.value : currentOriginTrack.value)
 
 const pickTrackFromActivePlaylist = (excludeTrack = null) => {
     const tracks = (activePlaylistTracks.value || []).filter((track) => track?.audio)
@@ -796,6 +818,8 @@ const isEmpty = ref(false)
 const isRepeat = ref(false)
 
 const toggleRepeat = () => {
+    // A host voice is a one-off interlude — it never repeats.
+    if (currentTrackIsHostVoice()) return
     isRepeat.value = !isRepeat.value
     if (isRepeat.value) {
         toast.info('This track will repeat when it ends.', { title: 'Repeat on' })
@@ -818,7 +842,7 @@ const nextOrRepeat = () => {
         advanceSharedLiveStation({ force: true })
         return
     }
-    if (isRepeat.value) {
+    if (isRepeat.value && !currentTrackIsHostVoice()) {
         goToStart()
         playAudio();
     } else {
@@ -911,11 +935,41 @@ const playNextMusic = async ({ force = false } = {}) => {
     armLoadingSkipTimer()
 
     const currentTrack = originAudio.value ? currentSupportTrack.value : currentOriginTrack.value
-    if (currentTrack) {
+    if (currentTrack && !isHostVoiceTrack(currentTrack)) {
         if (playbackHistory.value.length === 0 || playbackHistory.value[playbackHistory.value.length - 1].id !== currentTrack.id) {
             playbackHistory.value.push(currentTrack)
             if (playbackHistory.value.length > 20) {
                 playbackHistory.value.shift()
+            }
+        }
+    }
+
+    // Host-voice interlude: count finished/skipped MUSIC tracks in radio
+    // mode; when the rolled target is reached, swap the incoming (idle)
+    // slot for a random host voice, then re-roll the next interval.
+    // Any failure (no voices yet, fetch error) just keeps the music.
+    if (isHostVoiceEligible() && currentTrack && !isHostVoiceTrack(currentTrack)) {
+        musicTracksSinceHostVoice += 1
+        if (musicTracksSinceHostVoice >= hostVoiceTarget) {
+            musicTracksSinceHostVoice = 0
+            hostVoiceTarget = rollHostVoiceTarget()
+            try {
+                const { data: voice } = await getRandomHostVoice(lastHostVoiceId)
+                if (voice?.audio) {
+                    lastHostVoiceId = voice.id
+                    isRepeat.value = false
+                    if (originAudio.value) {
+                        currentOriginTrack.value = voice
+                        storeSimple.value.currentOriginTrack = voice
+                        setAudioSource(myMusic.value, voice)
+                    } else {
+                        currentSupportTrack.value = voice
+                        storeSimple.value.currentSupportTrack = voice
+                        setAudioSource(myMusicSupport.value, voice)
+                    }
+                }
+            } catch (error) {
+                console.warn('Host voice pick failed, continuing with music:', error)
             }
         }
     }
@@ -1371,6 +1425,8 @@ const playlistNameInput = ref(null)
 const currentPlayingTrack = computed(() => (
     originAudio.value ? currentSupportTrack.value : currentOriginTrack.value
 ))
+
+const isHostVoicePlaying = computed(() => isHostVoiceTrack(currentPlayingTrack.value))
 
 const isInAnyPlaylist = computed(() => trackPlaylistIds.value.length > 0)
 
@@ -1845,8 +1901,9 @@ const initializeTracks = async () => {
         if (dedicatedTrack?.audio) {
             currentOriginTrack.value = dedicatedTrack
             storeSimple.value.currentOriginTrack = dedicatedTrack
-            // Opening a dedicated track link turns repeat on for that track.
-            isRepeat.value = true
+            // Opening a dedicated track link turns repeat on for that track
+            // (never for a host voice).
+            isRepeat.value = !isHostVoiceTrack(dedicatedTrack)
             await getRandomNumberSupport()
         } else {
             toast.error('This track link is not available.', { title: 'Track' })
@@ -1907,8 +1964,9 @@ watch(
 
         const currentTrack = originAudio.value ? currentSupportTrack.value : currentOriginTrack.value
         if (currentTrack?.id === dedicatedTrackId && !isLiveMode.value) {
-            // Already playing this track — keep it seamless, just repeat it.
-            isRepeat.value = true
+            // Already playing this track — keep it seamless, just repeat it
+            // (never a host voice).
+            isRepeat.value = !isHostVoiceTrack(currentTrack)
             return
         }
 
@@ -1944,7 +2002,7 @@ watch(
         setAudioSource(myMusic.value, dedicatedTrack)
         coverMusic.value = dedicatedTrack.cover || ''
         duration.value = 0
-        isRepeat.value = true
+        isRepeat.value = !isHostVoiceTrack(dedicatedTrack)
         if (wasPlaying && !letsGoModal.value) {
             isLoading.value = true
             armLoadingSkipTimer()
@@ -2338,13 +2396,14 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
                 @mouseover="onPlayerBoxEnter"
                 @mouseleave="onPlayerBoxLeave"
             >
-                <div @click.stop="toggleRepeat" class="cursor-pointer control-item" :class="{ 'show': !notShowing || openPlaylists }">
+                <div v-show="!isHostVoicePlaying" @click.stop="toggleRepeat" class="cursor-pointer control-item" :class="{ 'show': !notShowing || openPlaylists }">
                     <div class="repeat-icon" :class="{ 'active': isRepeat }">
                         <IconsRepeat />
                     </div>
                 </div>
 
                 <div
+                    v-show="!isHostVoicePlaying"
                     class="cursor-pointer control-item playlist-control"
                     :class="{ 'show': !notShowing || openPlaylists, 'menu-open': openPlaylists }"
                     @click.stop
@@ -2546,7 +2605,7 @@ watch(() => coverMusic.value, (newCover, oldCover) => {
                         :class="{ 'max-h-0': notShowing }">
                         <div class="pt-2 pl-1 text-left fs-12 titles">
                             <NuxtLink
-                                v-if="currentPlayingTrack?.id"
+                                v-if="currentPlayingTrack?.id && !isHostVoicePlaying"
                                 :to="`/track/${currentPlayingTrack.id}`"
                                 class="titles-text track-title-link"
                                 title="Open this track's link (repeat on)"

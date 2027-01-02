@@ -408,7 +408,7 @@ const tabs = [
 
 // Genre options
 const genreOptions = [
-  'electronic', 'house', 'pop', 'techno', 'rock', 'metal', 'relax', 'raghsi', 'ambient', 'piano', 'persian'
+  'electronic', 'house', 'pop', 'techno', 'rock', 'metal', 'relax', 'raghsi', 'ambient', 'piano', 'persian', 'hostvoice'
 ]
 
 const createEmptyMusicEntry = () => ({

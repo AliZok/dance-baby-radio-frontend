@@ -71,11 +71,16 @@ const syncMobileViewport = () => {
     isMobileViewport.value = !!mobileMq?.matches
 }
 
-const apkUrl = 'https://github.com/AliZok/android-app---dance-baby-radio-/releases/download/android-app/dance-baby-radio-app.apk'
+const apkUrl = 'https://github.com/AliZok/android-app---dance-baby-radio-/releases/download/android-app/dance-baby-radio-android.apk'
 
 const goToPlaylists = () => {
     closeMenu()
     router.push('/playlists')
+}
+
+const goToHostVoices = () => {
+    closeMenu()
+    router.push('/host-voices')
 }
 
 const goToLogin = () => {
@@ -154,6 +159,9 @@ onBeforeUnmount(() => {
                 </div>
                 <button v-if="isLoggedIn" type="button" class="user-menu-item" @click="goToPlaylists">
                     Playlists
+                </button>
+                <button type="button" class="user-menu-item" @click="goToHostVoices">
+                    Host Voices
                 </button>
                 <a
                     class="user-menu-item user-menu-download"
