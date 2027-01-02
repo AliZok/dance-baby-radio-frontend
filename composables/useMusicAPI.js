@@ -58,13 +58,55 @@ export const useMusicAPI = () => {
         return { data: musicsArray, error: null }
     }
 
+    // Host voices (Ali talking to listeners) live in the same `musics` table,
+    // marked only by the `hostvoice` genre token. They are NOT music: excluded
+    // from random radio picks and the music library, inserted by the player
+    // every ~7-13 tracks instead. Their dedicated place is /host-voices.
+    const HOST_VOICE_GENRE = 'hostvoice'
+    const isHostVoiceTrack = (track) =>
+        String(track?.genre || '').toLowerCase().split(/\s+/).includes(HOST_VOICE_GENRE)
+
     const getMusics = async () => {
         const { data, error } = await supabase
             .from('musics')
             .select('*')
             .order('id', { ascending: true })
 
-        return { data, error }
+        if (error) return { data, error }
+        return { data: (data || []).filter((track) => !isHostVoiceTrack(track)), error: null }
+    }
+
+    // All host voices, newest first — powers the /host-voices place.
+    const getHostVoices = async () => {
+        const { data, error } = await supabase
+            .from('musics')
+            .select('*')
+            .ilike('genre', `%${HOST_VOICE_GENRE}%`)
+            .order('id', { ascending: false })
+
+        if (error) return { data: null, error }
+        return { data: (data || []).filter(isHostVoiceTrack), error: null }
+    }
+
+    // One random active host voice, avoiding the last one played when possible.
+    const getRandomHostVoice = async (excludeId = null) => {
+        const { data, error } = await supabase
+            .from('musics')
+            .select('*')
+            .eq('is_active', true)
+            .ilike('genre', `%${HOST_VOICE_GENRE}%`)
+
+        if (error) {
+            console.error('getRandomHostVoice Error:', error)
+            return { data: null, error }
+        }
+
+        const voices = (data || []).filter((track) => isHostVoiceTrack(track) && track.audio)
+        if (!voices.length) return { data: null, error: null }
+
+        const candidates = voices.filter((track) => track.id !== excludeId)
+        const pool = candidates.length ? candidates : voices
+        return { data: normalizeTrack(pool[Math.floor(Math.random() * pool.length)]), error: null }
     }
 
     // Normalize RPC / table row shapes so the player always gets `audio` + `cover`.
@@ -98,22 +140,24 @@ export const useMusicAPI = () => {
         return { data: normalizeTrack(track), error: null }
     }
 
-    // Picks one random active track, optionally avoiding `excludeTrack` (used to keep origin/support distinct).
-    // Only retries once on a collision to keep the request count minimal.
+    // Picks one random active MUSIC track, optionally avoiding `excludeTrack`
+    // (used to keep origin/support distinct). Host voices are always rejected
+    // here — the get_random_track RPC knows nothing about them, so a voice row
+    // can come back from the database and must be re-rolled client-side. This
+    // also keeps voices out of the shared live station, which picks through here.
     const getRandomActiveMusic = async ({ genreFilters = [], excludeTrack = null } = {}) => {
-        const { data: selected, error } = await getRandomTrack(genreFilters)
-        if (error || !selected) {
-            return { data: null, error }
-        }
-
-        if (excludeTrack && selected.id === excludeTrack.id) {
-            const { data: retrySelected } = await getRandomTrack(genreFilters)
-            if (retrySelected) {
-                return { data: retrySelected, error: null }
+        let lastError = null
+        for (let attempt = 0; attempt < 10; attempt++) {
+            const { data: selected, error } = await getRandomTrack(genreFilters)
+            if (error || !selected) {
+                lastError = error
+                break
             }
+            if (isHostVoiceTrack(selected)) continue
+            if (excludeTrack && selected.id === excludeTrack.id) continue
+            return { data: selected, error: null }
         }
-
-        return { data: selected, error: null }
+        return { data: null, error: lastError }
     }
 
     // One track by its musics.id — powers the dedicated /track/[id] link.
@@ -207,6 +251,9 @@ export const useMusicAPI = () => {
         updateMusicById,
         getRandomTrack,
         getRandomActiveMusic,
-        getMusicById
+        getMusicById,
+        isHostVoiceTrack,
+        getHostVoices,
+        getRandomHostVoice
     }
 }

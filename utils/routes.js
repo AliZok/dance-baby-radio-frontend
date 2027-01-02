@@ -11,5 +11,5 @@ export function isPlayerRoutePath(path = '') {
  * Only applies after the player was already opened — never forces player onto cold loads.
  */
 export function isPlayerKeepAlivePath(path = '') {
-  return path === '/login' || path === '/register' || path === '/playlists' || path === '/live'
+  return path === '/login' || path === '/register' || path === '/playlists' || path === '/live' || path === '/host-voices'
 }
